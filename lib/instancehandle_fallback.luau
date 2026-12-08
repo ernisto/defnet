@@ -11,11 +11,11 @@ local next_tag = 0
 
 -- functions
 local function new(instance: Instance): handle
-	local tag = tags[instance]
-	if tag then return tag end
+	local cached = tags[instance]
+	if cached then return cached end
 
 	next_tag += 1
-	tag = `defnet:{next_tag}`
+	local tag = `defnet:{next_tag}`
 	tags[instance] = tag
 	CollectionService:AddTag(instance, tag)
 	return tag
