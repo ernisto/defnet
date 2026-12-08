@@ -3,6 +3,7 @@ local RunService = game:GetService 'RunService'
 local clock = require './clock'
 local codec = require './utils/codec'
 local diff_codec = require './utils/diff_codec'
+local instancehandle_fallback = require './instancehandle_fallback'
 local pool = require './utils/pool'
 
 -- defs
@@ -67,7 +68,7 @@ local function to_handles(unknowns: { any }?): ({ any }?, { string }?)
 			warn(debug.traceback(`[defnet] syncing instance outside the DataModel: {value:GetFullName()}`))
 		end
 		if paths then paths[index] = value:GetFullName() end
-		unknowns[index] = InstanceHandle.new(value)
+		unknowns[index] = instancehandle_fallback.new(value)
 	end
 	return unknowns, paths
 end
@@ -75,22 +76,22 @@ local function resolve_handles(unknowns: { any }?, paths: { string }?)
 	if not unknowns then return end
 
 	for index, value in unknowns do
-		if typeof(value) ~= 'InstanceHandle' then continue end
-		local instance = value:Get()
+		if not instancehandle_fallback.is(value) then continue end
+		local instance = instancehandle_fallback.get(value)
 		if instance then
 			unknowns[index] = instance
 			continue
 		end
 
-		local name = paths and paths[index] or `#{index}`
-		warn(`[defnet] instance handle {name} arrived before being synced, waiting`)
+		local name = paths and paths[index] or value
+		warn(`[defnet] instance {name} arrived before being synced, waiting`)
 
 		local waited_at = os.clock()
-		instance = value:Wait(HANDLE_TIMEOUT)
+		instance = instancehandle_fallback.wait(value, HANDLE_TIMEOUT)
 		if instance then
-			warn(`[defnet] instance handle {name} synced after {os.clock() - waited_at}s`)
+			warn(`[defnet] instance {name} synced after {os.clock() - waited_at}s`)
 		else
-			warn(`[defnet] instance handle {name} not synced after {HANDLE_TIMEOUT}s, decoding as false`)
+			warn(`[defnet] instance {name} not synced after {HANDLE_TIMEOUT}s, decoding as false`)
 		end
 		-- false keeps later unknowns at the same index
 		unknowns[index] = instance or false
