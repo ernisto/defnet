@@ -20,7 +20,6 @@ local unified_remote: RemoteEvent?
 local codecs: { [Instance]: codec_impl } = {}
 
 local HANDLE_TIMEOUT = 5
-local unwrap_instance = InstanceHandle.new().Get
 
 local queue: { packet } = {}
 local draining = false
@@ -77,28 +76,23 @@ local function resolve_handles(unknowns: { any }?, paths: { string }?)
 
 	for index, value in unknowns do
 		if typeof(value) ~= 'InstanceHandle' then continue end
-
-		local name = paths and paths[index] or `#{index}`
-		local ok, instance = pcall(unwrap_instance, value)
-
-		if not ok then
-			warn(`[defnet] couldnt unwrap instance handle {name}, decoding as false`)
-			unknowns[index] = false
-			continue
-		elseif instance then
+		local instance = value:Get()
+		if instance then
 			unknowns[index] = instance
 			continue
 		end
 
+		local name = paths and paths[index] or `#{index}`
 		warn(`[defnet] instance handle {name} arrived before being synced, waiting`)
-		local waited_at = os.clock()
 
+		local waited_at = os.clock()
 		instance = value:Wait(HANDLE_TIMEOUT)
 		if instance then
 			warn(`[defnet] instance handle {name} synced after {os.clock() - waited_at}s`)
 		else
-			warn(`[defnet] instance handle {name} not synced after {HANDLE_TIMEOUT}s, decoding as nil`)
+			warn(`[defnet] instance handle {name} not synced after {HANDLE_TIMEOUT}s, decoding as false`)
 		end
+		-- false keeps later unknowns at the same index
 		unknowns[index] = instance or false
 	end
 end
